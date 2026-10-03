@@ -5,6 +5,10 @@ from core.config import settings
 class EarthEngineUnavailableError(RuntimeError):
     """Raised when Earth Engine is not ready to serve satellite requests."""
 
+
+class NoSatelliteImageryError(RuntimeError):
+    """Raised when a requested date window has no usable satellite images."""
+
 # Track whether Earth Engine was initialized successfully
 ee_initialized = False
 
@@ -60,9 +64,30 @@ def fetch_satellite_images(latitude: float, longitude: float, time_t1: str, time
     t2_start = ee.Date(time_t2)
     t2_end = t2_start.advance(30, 'day')
 
-    # Create median composites for the T1 and T2 windows
-    image_t1 = dataset.filterDate(t1_start, t1_end).median().clip(roi)
-    image_t2 = dataset.filterDate(t2_start, t2_end).median().clip(roi)
+    # Check collection sizes before compositing; an empty median has no bands.
+    collection_t1 = dataset.filterDate(t1_start, t1_end)
+    collection_t2 = dataset.filterDate(t2_start, t2_end)
+    image_counts = ee.Dictionary({
+        "t1": collection_t1.size(),
+        "t2": collection_t2.size(),
+    }).getInfo()
+    count_t1 = image_counts["t1"]
+    count_t2 = image_counts["t2"]
+
+    if not count_t1 or not count_t2:
+        missing_periods = []
+        if not count_t1:
+            missing_periods.append(f"the window starting {time_t1}")
+        if not count_t2:
+            missing_periods.append(f"the window starting {time_t2}")
+        periods = " and ".join(missing_periods)
+        raise NoSatelliteImageryError(
+            f"No Sentinel-2 images with cloud cover under 20% were found for {periods}. "
+            "Choose different dates or a nearby location."
+        )
+
+    image_t1 = collection_t1.median().clip(roi)
+    image_t2 = collection_t2.median().clip(roi)
 
     return {
         "t1": image_t1,

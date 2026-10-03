@@ -18,6 +18,7 @@ from core.logging_config import configure_logging
 from data_layer.database import get_db, init_db
 from data_layer.gee_client import (
     EarthEngineUnavailableError,
+    NoSatelliteImageryError,
     fetch_satellite_images,
     ee_initialized,
     get_image_thumbnail,
@@ -263,6 +264,8 @@ async def analyze_region(request: RegionRequest, background_tasks: BackgroundTas
             status_code=503,
             detail="Satellite analysis is currently unavailable. Authenticate Google Earth Engine and retry.",
         )
+    except NoSatelliteImageryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     except Exception:
         logger.exception("Error while analyzing region")
         raise HTTPException(status_code=500, detail="Unexpected error while analyzing region")

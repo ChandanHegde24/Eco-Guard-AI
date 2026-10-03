@@ -1,237 +1,157 @@
-# 🌍 Eco-Guard-AI
+# Eco-Guard-AI
 
-<div align="center">
+Eco-Guard-AI is a local environmental change analysis application. It uses Google Earth Engine to retrieve Sentinel-2 imagery for a location and two dates, compares NDVI and NDWI, calculates a composite risk assessment, and displays results in a Streamlit dashboard. Analysis runs are stored in SQLite by default.
 
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue?style=flat-square&logo=python)](https://www.python.org/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Active-success?style=flat-square)](https://github.com/ChandanHegde24/Eco-Guard-AI)
+## Features
 
-**Intelligent Environmental Monitoring & Protection System**
+- Compare satellite imagery at a latitude and longitude across two dates.
+- Calculate NDVI and NDWI changes using Sentinel-2 imagery.
+- Return a composite risk level and recommended action.
+- Display before-and-after image thumbnails and recent analysis runs.
+- Optionally send configured email or webhook alerts when risk thresholds are met.
+- Run the FastAPI backend and Streamlit dashboard locally or with Docker Compose.
 
-_Leveraging AI to protect our planet, one insight at a time._
+This project analyzes satellite imagery on request. It does not ingest live sensor streams, forecast environmental trends, or provide dedicated air-quality, wildlife, or industrial-emissions monitoring. The Siamese CNN module is a placeholder and is not used by the analysis endpoint.
 
-</div>
+## Requirements
 
----
+- Python 3.11 or later
+- A Google Earth Engine account and a Google Cloud project enabled for Earth Engine
+- Git (for cloning the repository)
+- Docker Compose, if using the container setup
 
-## 🎯 Vision
+## Local Setup
 
-Eco-Guard-AI is an advanced environmental monitoring and protection platform that harnesses the power of Artificial Intelligence to detect, analyze, and mitigate environmental threats in real-time. Our mission is to empower communities and organizations with data-driven insights to build a sustainable future.
+From the repository root, create and activate a virtual environment, then install dependencies:
 
----
-
-## ✨ Key Features
-
-- **🤖 AI-Powered Detection**: Machine learning models for environmental anomaly detection
-- **📊 Real-Time Monitoring**: Live data streams from multiple environmental sensors
-- **🌱 Predictive Analytics**: Forecast environmental trends before they become critical
-- **📱 User-Friendly Dashboard**: Intuitive interface for tracking ecological metrics
-- **🔔 Smart Alerts**: Intelligent notification system for environmental risks
-- **📈 Data Visualization**: Comprehensive charts and graphs for trend analysis
-- **🌐 Scalable Architecture**: Built to handle massive amounts of environmental data
-
----
-
-## 🏗️ Project Structure
-
-```
-Eco-Guard-AI/
-├── frontend/
-│   └── dashboard.py       # Streamlit-based dashboard UI
-├── backend/
-│   ├── main.py            # FastAPI application entry point
-│   ├── core/
-│   │   ├── config.py      # Project settings & Earth Engine config
-│   │   └── risk_scoring.py# Climate risk assessment & alerts
-│   └── data_layer/
-│       ├── gee_client.py  # Google Earth Engine satellite data fetcher
-│       └── ai_layer/
-│           ├── vegetation_index.py  # NDVI/NDWI change detection
-│           └── siamese_cnn.py       # Siamese CNN model (placeholder)
-├── requirements.txt       # Python dependencies
-└── README.md              # This file
+```bash
+python -m venv .venv
 ```
 
----
+On Windows PowerShell:
 
-## 🚀 Quick Start
-
-### Prerequisites
-- Python 3.8 or higher
-- Google Earth Engine account (for satellite data access)
-- Git
-
-### Installation
-
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/ChandanHegde24/Eco-Guard-AI.git
-   cd Eco-Guard-AI
-   ```
-
-2. **Install Dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Create Environment File**
-   ```bash
-   cp .env.example .env
-   ```
-
-4. **Authenticate Google Earth Engine**
-   ```bash
-   earthengine authenticate
-   ```
-
-5. **Set your Earth Engine Project ID**
-   Set the environment variable or edit `backend/core/config.py`:
-   ```bash
-   export EE_PROJECT_ID="your-google-cloud-project-id"
-   ```
-
-6. **Start the Backend (FastAPI)**
-   ```bash
-   cd backend
-   python main.py
-   ```
-
-7. **Start the Frontend (Streamlit Dashboard)**
-   In a separate terminal:
-   ```bash
-   streamlit run frontend/dashboard.py
-   ```
-
-8. **Access the Application**
-   ```
-   Backend API:  http://localhost:8000
-   Dashboard:    http://localhost:8501
-   ```
-
-9. **Run Tests**
-   ```bash
-   pytest backend/tests -q
-   ```
-
----
-
-## ✅ Operational Endpoints
-
-- `GET /health` - liveness endpoint for service availability
-- `GET /ready` - readiness endpoint with database and Earth Engine checks
-- `GET /api/v1/analysis/recent` - recent analysis history for the dashboard
-
----
-
-## 🔁 Continuous Integration
-
-The project now includes a GitHub Actions workflow at `.github/workflows/ci.yml` that runs on push and pull request:
-
-- Install dependencies
-- Run backend tests with `pytest`
-
----
-
-## 📊 How It Works
-
-```
-Sensor Data → Data Pipeline → AI Models → Analysis → Alerts & Dashboard
+```powershell
+.venv\Scripts\Activate.ps1
 ```
 
-1. **Data Collection**: Environmental sensors feed real-time data
-2. **Processing**: Data is normalized and prepared for ML models
-3. **Analysis**: AI algorithms identify patterns and anomalies
-4. **Insights**: Results are visualized and actionable alerts are generated
-5. **Action**: Users receive recommendations for environmental protection
+On macOS or Linux:
 
----
+```bash
+source .venv/bin/activate
+```
 
-## 🔧 Tech Stack
+Install packages and create the environment file:
 
-| Component | Technology |
-|-----------|-----------|
-| **Backend** | Python, FastAPI, Uvicorn |
-| **Frontend** | Streamlit, Folium |
-| **ML/AI** | PyTorch (Siamese CNN) |
-| **Satellite Data** | Google Earth Engine (Sentinel-2) |
-| **APIs** | RESTful APIs |
+```bash
+pip install -r requirements.txt
+```
 
----
+```bash
+cp .env.example .env
+```
 
-## 📈 Use Cases
+On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp` if needed.
 
-- 🌊 **Water Quality Monitoring**: Track pollution levels in water bodies
-- 🌬️ **Air Quality Assessment**: Real-time air pollution detection and forecasting
-- 🌳 **Forest Management**: Wildfire detection and prevention
-- 🌡️ **Climate Tracking**: Temperature and weather anomaly detection
-- 🏭 **Industrial Emissions**: Monitor and control factory emissions
-- 🐾 **Wildlife Protection**: Ecosystem health monitoring
+Authenticate Earth Engine on the machine running the backend:
 
----
+```bash
+earthengine authenticate
+```
 
-## 🤝 Contributing
+Set `EE_PROJECT_ID` in `.env` to your Earth Engine-enabled Google Cloud project ID. The repository's default is `eco-guard-ai-489900`; replace it if you do not have access to that project.
 
-We welcome contributions! Here's how you can help:
+Start the backend from the repository root:
 
-1. **Fork** the repository
-2. **Create** a feature branch (`git checkout -b feature/AmazingFeature`)
-3. **Commit** your changes (`git commit -m 'Add some AmazingFeature'`)
-4. **Push** to the branch (`git push origin feature/AmazingFeature`)
-5. **Open** a Pull Request
+```bash
+python -m uvicorn main:app --app-dir backend --reload
+```
 
-Please see [CONTRIBUTING.md](CONTRIBUTING.md) for more details.
+In a second terminal, from the repository root, start the dashboard:
 
----
+```bash
+streamlit run frontend/dashboard.py
+```
 
-## 📚 Documentation
+Open the dashboard at <http://localhost:8501>. The API is at <http://localhost:8000>, with interactive API documentation at <http://localhost:8000/docs>.
 
-- [Installation Guide](docs/INSTALLATION.md)
-- [API Reference](docs/API.md)
-- [User Guide](docs/USER_GUIDE.md)
-- [Developer Guide](docs/DEVELOPER.md)
+## Docker Compose
 
----
+Build and start both services:
 
-## 🐛 Known Issues
+```bash
+docker compose up --build
+```
 
-Currently tracking issues on our [GitHub Issues Page](https://github.com/ChandanHegde24/Eco-Guard-AI/issues). Feel free to report bugs or suggest features!
+The dashboard is available at <http://localhost:8501> and the API at <http://localhost:8000>. The Compose configuration persists its SQLite database in a named volume. Earth Engine authentication is performed inside the backend container, so configure valid Earth Engine credentials and the project ID for that container before requesting satellite analysis. Local CLI authentication on the host is not automatically shared with the container.
 
----
+Stop the services with `docker compose down`. The named database volume is retained unless explicitly removed.
 
-## 📝 License
+## API
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- `GET /`: service status and links to API docs.
+- `GET /health`: liveness check.
+- `GET /ready`: database readiness and Earth Engine authentication status.
+- `POST /api/v1/analyze-region`: analyze a location and date range.
+- `GET /api/v1/analysis/recent?limit=20`: list recent saved analyses; limit is clamped to 1 through 100.
 
----
+Example analysis request:
 
-## 👥 Team
+```json
+{
+  "latitude": 14.5,
+  "longitude": 75.5,
+  "time_t1": "2025-01-01",
+  "time_t2": "2025-06-01"
+}
+```
 
-**Developer**: [Chandan Hegde](https://github.com/ChandanHegde24)
+Dates use `YYYY-MM-DD`; the second date must not precede the first. The endpoint returns risk assessment, NDVI/NDWI changes, and image thumbnails. See [the API reference](docs/API.md) for details.
 
----
+## Configuration
 
-## 📞 Get in Touch
+Copy `.env.example` to `.env` and adjust settings as needed. Common settings include:
 
-- 💬 **GitHub Issues**: [Report a bug](https://github.com/ChandanHegde24/Eco-Guard-AI/issues)
-- 🌐 **GitHub Discussions**: [Start a discussion](https://github.com/ChandanHegde24/Eco-Guard-AI/discussions)
-- ✉️ **Email**: Reach out for collaboration opportunities
+- `EE_PROJECT_ID`: Google Cloud project used by Earth Engine.
+- `DATABASE_URL`: SQLAlchemy database URL; defaults to a local SQLite database.
+- `BACKEND_CORS_ORIGINS`: comma-separated allowed origins.
+- `ANALYSIS_CACHE_TTL_SECONDS` and `ANALYSIS_CACHE_MAX_ITEMS`: in-memory analysis cache limits.
+- `ALERT_EMAIL_TO`, `ALERT_WEBHOOK_URL`, and `SMTP_*`: optional alert delivery settings.
 
----
+Keep credentials in environment variables or a local `.env` file, and do not commit secrets.
 
-## 🌟 Support
+## Project Layout
 
-If you find Eco-Guard-AI helpful, please consider:
-- ⭐ Starring the repository
-- 🔗 Sharing with your network
-- 💡 Contributing ideas and improvements
-- 🐛 Reporting bugs and suggesting features
+```text
+backend/
+  core/                 Configuration, logging, alerting, and risk scoring
+  data_layer/           Earth Engine client, database, and repository
+  data_layer/ai_layer/  NDVI/NDWI analysis and placeholder CNN module
+  tests/                Backend tests
+  main.py               FastAPI application
+frontend/
+  dashboard.py          Streamlit dashboard
+docs/                   Installation, API, user, and developer guides
+docker-compose.yml      Local multi-service setup
+requirements.txt        Python dependencies
+```
 
----
+## Documentation
 
-<div align="center">
+- [Installation guide](docs/INSTALLATION.md)
+- [User guide](docs/USER_GUIDE.md)
+- [API reference](docs/API.md)
+- [Developer guide](docs/DEVELOPER.md)
+- [Contributing](CONTRIBUTING.md)
 
-**Making the world a greener place, one algorithm at a time** 🌱
+## Known Limitations
 
-_Last Updated: March 11, 2026_
+- Satellite analysis requires valid Earth Engine authentication, network access, and available imagery for both dates.
+- Risk scores are heuristic assessments derived from NDVI and NDWI changes; they are not a substitute for field measurements or expert review.
+- The dashboard's map marker is illustrative and does not show a computed spatial risk heatmap.
+- The CNN module is a placeholder, not a trained or integrated detection model.
+- No `LICENSE` file is currently included in the repository.
+- No GitHub Actions CI workflow is currently included.
 
-</div>
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and code guidelines. Issues and pull requests are welcome.

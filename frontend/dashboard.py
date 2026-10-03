@@ -1,4 +1,6 @@
 import os
+from datetime import date, timedelta
+
 import streamlit as st
 import folium
 from streamlit_folium import st_folium
@@ -27,8 +29,9 @@ st.markdown("Continuous, AI-powered multi-temporal satellite analysis.")
 st.sidebar.header("Monitoring Parameters")
 target_lat = st.sidebar.number_input("Latitude", value=14.5)
 target_lon = st.sidebar.number_input("Longitude", value=75.5)
-date_t1 = st.sidebar.date_input("Time T1 (Baseline)")
-date_t2 = st.sidebar.date_input("Time T2 (Current)")
+today = date.today()
+date_t1 = st.sidebar.date_input("Time T1 (Baseline)", value=today - timedelta(days=395))
+date_t2 = st.sidebar.date_input("Time T2 (Current)", value=today - timedelta(days=30))
 
 st.sidebar.markdown("---")
 st.sidebar.markdown("**Project Lead:** Chandan Hegde")
