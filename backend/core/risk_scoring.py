@@ -73,10 +73,18 @@ def assess_composite_climate_risk(
     if not reason_codes:
         reason_codes.append("STABLE_CONDITIONS")
 
-    # Confidence grows as both indicators move in the same direction and with
-    # larger magnitude. Keep this simple and bounded for predictable behavior.
-    agreement_bonus = min(abs(ndvi - ndwi), 10.0)
-    confidence = min(0.55 + (composite_change / 40.0) + (agreement_bonus / 200.0), 0.99)
+    # Confidence grows with change magnitude and agreement in the direction of
+    # the two indicators. Keep this bounded for predictable API behavior.
+    signals_agree = ndvi_change_percentage * ndwi_change_percentage >= 0
+    if signals_agree and (ndvi_change_percentage != 0 or ndwi_change_percentage != 0):
+        direction_agreement = 1.0
+    else:
+        direction_agreement = 0.0
+    magnitude_scale = min(composite_change / 30.0, 1.0)
+    confidence = min(
+        0.45 + (0.35 * magnitude_scale) + (0.15 * direction_agreement),
+        0.99,
+    )
 
     report = {
         "composite_change_percentage": round(composite_change, 2),

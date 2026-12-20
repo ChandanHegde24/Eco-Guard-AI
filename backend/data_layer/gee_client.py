@@ -1,4 +1,8 @@
+import os
+from datetime import date, timedelta
+
 import ee
+from google.oauth2 import service_account
 from core.config import settings
 
 
@@ -13,7 +17,15 @@ class NoSatelliteImageryError(RuntimeError):
 ee_initialized = False
 
 try:
-    ee.Initialize(project=settings.EE_PROJECT_ID)
+    if settings.GOOGLE_APPLICATION_CREDENTIALS:
+        credentials = service_account.Credentials.from_service_account_file(
+            settings.GOOGLE_APPLICATION_CREDENTIALS,
+            scopes=["https://www.googleapis.com/auth/earthengine"],
+        )
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = settings.GOOGLE_APPLICATION_CREDENTIALS
+        ee.Initialize(credentials=credentials, project=settings.EE_PROJECT_ID)
+    else:
+        ee.Initialize(project=settings.EE_PROJECT_ID)
     ee_initialized = True
     print("Earth Engine initialized successfully.")
 except Exception as e:
@@ -37,6 +49,57 @@ def mask_s2_clouds(image):
 
     return image.updateMask(mask).divide(10000)
 
+
+_IMAGE_SEARCH_OPTIONS = (
+    (30, 20),
+    (30, 40),
+    (30, 60),
+    (30, 80),
+    (60, 80),
+    (90, 80),
+    (180, 80),
+)
+
+
+def _find_period_composite(dataset, start_date: str, roi, max_window_days: int):
+    seen_options: set[tuple[int, int]] = set()
+    latest_count = 0
+    latest_window_days = 0
+    latest_cloud_limit = 0
+
+    for window_days, cloud_limit in _IMAGE_SEARCH_OPTIONS:
+        window_days = min(window_days, max_window_days)
+        option = (window_days, cloud_limit)
+        if window_days <= 0 or option in seen_options:
+            continue
+        seen_options.add(option)
+        latest_window_days = window_days
+        latest_cloud_limit = cloud_limit
+
+        start = ee.Date(start_date)
+        end = start.advance(window_days, "day")
+        collection = (
+            dataset.filterDate(start, end)
+            .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", cloud_limit))
+        )
+        latest_count = collection.size().getInfo()
+        if latest_count:
+            image = collection.median().clip(roi)
+            return image, {
+                "start": start_date,
+                "end_exclusive": (date.fromisoformat(start_date) + timedelta(days=window_days)).isoformat(),
+                "window_days": window_days,
+                "cloud_cover_limit_percent": cloud_limit,
+                "image_count": latest_count,
+            }
+
+    raise NoSatelliteImageryError(
+        f"No Sentinel-2 images were found for the window starting {start_date} "
+        f"within {latest_window_days} days using the cloud-cover limit "
+        f"of {latest_cloud_limit}%. Try another date range or a nearby location."
+    )
+
+
 def fetch_satellite_images(latitude: float, longitude: float, time_t1: str, time_t2: str, buffer_meters: int = 5000):
     """
     Fetches cloud-masked Sentinel-2 imagery for two distinct time periods around a specific coordinate.
@@ -52,47 +115,22 @@ def fetch_satellite_images(latitude: float, longitude: float, time_t1: str, time
     roi = point.buffer(buffer_meters)
 
     # Load the Sentinel-2 Surface Reflectance collection
-    dataset = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED') \
-                .filterBounds(roi) \
-                .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 20)) \
-                .map(mask_s2_clouds)
+    dataset = (
+        ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+        .filterBounds(roi)
+        .map(mask_s2_clouds)
+    )
 
-    # We typically need a date range for each "time" to get a clean cloud-free mosaic.
-    t1_start = ee.Date(time_t1)
-    t1_end = t1_start.advance(30, 'day')
-
-    t2_start = ee.Date(time_t2)
-    t2_end = t2_start.advance(30, 'day')
-
-    # Check collection sizes before compositing; an empty median has no bands.
-    collection_t1 = dataset.filterDate(t1_start, t1_end)
-    collection_t2 = dataset.filterDate(t2_start, t2_end)
-    image_counts = ee.Dictionary({
-        "t1": collection_t1.size(),
-        "t2": collection_t2.size(),
-    }).getInfo()
-    count_t1 = image_counts["t1"]
-    count_t2 = image_counts["t2"]
-
-    if not count_t1 or not count_t2:
-        missing_periods = []
-        if not count_t1:
-            missing_periods.append(f"the window starting {time_t1}")
-        if not count_t2:
-            missing_periods.append(f"the window starting {time_t2}")
-        periods = " and ".join(missing_periods)
-        raise NoSatelliteImageryError(
-            f"No Sentinel-2 images with cloud cover under 20% were found for {periods}. "
-            "Choose different dates or a nearby location."
-        )
-
-    image_t1 = collection_t1.median().clip(roi)
-    image_t2 = collection_t2.median().clip(roi)
+    days_between_periods = (date.fromisoformat(time_t2) - date.fromisoformat(time_t1)).days
+    t1_max_window = min(180, max(30, days_between_periods))
+    image_t1, metadata_t1 = _find_period_composite(dataset, time_t1, roi, t1_max_window)
+    image_t2, metadata_t2 = _find_period_composite(dataset, time_t2, roi, 180)
 
     return {
         "t1": image_t1,
         "t2": image_t2,
-        "roi": roi
+        "roi": roi,
+        "imagery_metadata": {"t1": metadata_t1, "t2": metadata_t2},
     }
 
 def get_image_thumbnail(image, roi):

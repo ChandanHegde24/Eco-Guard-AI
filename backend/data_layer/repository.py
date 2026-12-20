@@ -33,3 +33,7 @@ def save_analysis_run(
 def get_recent_analysis_runs(session, limit: int = 20) -> list[AnalysisRun]:
     stmt = select(AnalysisRun).order_by(AnalysisRun.created_at.desc()).limit(limit)
     return list(session.scalars(stmt).all())
+
+
+def get_analysis_run(session, analysis_id: int) -> AnalysisRun | None:
+    return session.get(AnalysisRun, analysis_id)

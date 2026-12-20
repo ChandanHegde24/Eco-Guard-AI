@@ -1,6 +1,7 @@
 import logging
 import asyncio
 import time
+import threading
 from contextlib import asynccontextmanager
 from datetime import date
 
@@ -25,7 +26,11 @@ from data_layer.gee_client import (
 )
 from data_layer.ai_layer.vegetation_index import analyze_environmental_change
 from core.risk_scoring import assess_composite_climate_risk
-from data_layer.repository import get_recent_analysis_runs, save_analysis_run
+from data_layer.repository import (
+    get_analysis_run,
+    get_recent_analysis_runs,
+    save_analysis_run,
+)
 
 configure_logging(settings.LOG_LEVEL)
 logger = logging.getLogger(__name__)
@@ -34,6 +39,7 @@ logger = logging.getLogger(__name__)
 # Simple in-memory TTL cache for expensive remote analysis calls.
 # Keyed by request coordinates and date range.
 analysis_cache: dict[tuple[float, float, str, str], tuple[float, dict]] = {}
+analysis_cache_lock = threading.RLock()
 
 
 def _cache_key(lat: float, lon: float, time_t1: str, time_t2: str) -> tuple[float, float, str, str]:
@@ -63,22 +69,24 @@ def _enforce_cache_size_limit() -> None:
 
 
 def _get_cached_analysis(key: tuple[float, float, str, str]) -> dict | None:
-    cached = analysis_cache.get(key)
-    if not cached:
-        return None
+    with analysis_cache_lock:
+        cached = analysis_cache.get(key)
+        if not cached:
+            return None
 
-    cached_at, payload = cached
-    if (time.time() - cached_at) > settings.ANALYSIS_CACHE_TTL_SECONDS:
-        analysis_cache.pop(key, None)
-        return None
+        cached_at, payload = cached
+        if (time.time() - cached_at) > settings.ANALYSIS_CACHE_TTL_SECONDS:
+            analysis_cache.pop(key, None)
+            return None
 
-    return payload
+        return payload
 
 
 def _set_cached_analysis(key: tuple[float, float, str, str], payload: dict) -> None:
-    _prune_expired_cache_entries()
-    analysis_cache[key] = (time.time(), payload)
-    _enforce_cache_size_limit()
+    with analysis_cache_lock:
+        _prune_expired_cache_entries()
+        analysis_cache[key] = (time.time(), payload)
+        _enforce_cache_size_limit()
 
 
 @asynccontextmanager
@@ -92,7 +100,7 @@ app = FastAPI(title="Eco-Guard AI Backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -195,9 +203,9 @@ async def analyze_region(request: RegionRequest, background_tasks: BackgroundTas
             
             thumb_t1 = get_image_thumbnail(images['t1'], images['roi'])
             thumb_t2 = get_image_thumbnail(images['t2'], images['roi'])
-            return ndvi, ndwi, thumb_t1, thumb_t2
+            return ndvi, ndwi, thumb_t1, thumb_t2, images.get("imagery_metadata", {})
 
-        ndvi_change, ndwi_change, thumb_t1, thumb_t2 = await asyncio.to_thread(run_gee_analysis)
+        ndvi_change, ndwi_change, thumb_t1, thumb_t2, imagery_metadata = await asyncio.to_thread(run_gee_analysis)
         
         # Calculate composite risk score using vegetation + water signals
         risk_report = assess_composite_climate_risk(ndvi_change, ndwi_change)
@@ -233,6 +241,7 @@ async def analyze_region(request: RegionRequest, background_tasks: BackgroundTas
                 "t1": thumb_t1,
                 "t2": thumb_t2
             },
+            "imagery_metadata": imagery_metadata,
             "alert_dispatched_in_background": risk_report["trigger_alert"],
             "cached": False,
         }
@@ -253,6 +262,7 @@ async def analyze_region(request: RegionRequest, background_tasks: BackgroundTas
                     "t1": thumb_t1,
                     "t2": thumb_t2,
                 },
+                "imagery_metadata": imagery_metadata,
                 "alert_dispatched_in_background": risk_report["trigger_alert"],
             },
         )
@@ -290,6 +300,26 @@ async def recent_analyses(limit: int = 20, db: Session = Depends(get_db)):
         }
         for run in runs
     ]
+
+
+@app.get("/api/v1/analysis/{analysis_id}")
+async def get_analysis(analysis_id: int, db: Session = Depends(get_db)):
+    run = get_analysis_run(db, analysis_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Analysis run not found")
+
+    return {
+        "id": run.id,
+        "latitude": run.latitude,
+        "longitude": run.longitude,
+        "time_t1": run.time_t1,
+        "time_t2": run.time_t2,
+        "change_percentage": run.change_percentage,
+        "risk_level": run.risk_level,
+        "recommended_action": run.recommended_action,
+        "alert_triggered": run.alert_triggered,
+        "created_at": run.created_at.isoformat(),
+    }
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

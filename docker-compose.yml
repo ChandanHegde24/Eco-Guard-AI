@@ -9,7 +9,8 @@ services:
       - DATABASE_URL=sqlite:////data/eco_guard.db
       - LOG_LEVEL=INFO
       - EE_PROJECT_ID=eco-guard-ai-489900
-      - BACKEND_CORS_ORIGINS=["http://localhost:8501"]
+      - GOOGLE_APPLICATION_CREDENTIALS=
+      - BACKEND_CORS_ORIGINS=http://localhost:8501,http://localhost:8000
     volumes:
       - ./backend:/app  # For local auto-reload development
       - backend_db_data:/data  # Persistence for sqlite

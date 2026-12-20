@@ -20,6 +20,14 @@ def fetch_recent_analyses():
         return []
     return []
 
+
+def fetch_backend_health():
+    try:
+        response = requests.get(f"{API_BASE_URL}/health", timeout=5)
+        return response.status_code == 200
+    except requests.RequestException:
+        return False
+
 # --- Page Configuration ---
 st.set_page_config(page_title="Eco-Guard AI Dashboard", layout="wide")
 st.title("🌍 Eco-Guard AI: Environmental Monitoring")
@@ -35,7 +43,12 @@ date_t2 = st.sidebar.date_input("Time T2 (Current)", value=today - timedelta(day
 
 st.sidebar.markdown("---")
 st.sidebar.markdown("**Project Lead:** Chandan Hegde")
-st.sidebar.markdown("**System Status:** 🟢 Online")
+backend_online = fetch_backend_health()
+st.sidebar.markdown(
+    "**System Status:** 🟢 Online"
+    if backend_online
+    else "**System Status:** 🔴 Backend unavailable"
+)
 
 # --- Main Dashboard Layout ---
 col1, col2 = st.columns([2, 1])
@@ -46,12 +59,17 @@ with col1:
     m = folium.Map(location=[target_lat, target_lon], zoom_start=12)
     
     # In a fully integrated app, you would overlay your GeoPandas risk heatmap here
+    recent_runs = fetch_recent_analyses()
+    map_risk = recent_runs[0].get("risk_level") if recent_runs else "N/A"
+    marker_color = {"Red": "red", "Yellow": "orange", "Green": "green"}.get(map_risk, "blue")
     folium.Circle(
         radius=5000,
         location=[target_lat, target_lon],
-        color="red",
+        color=marker_color,
         fill=True,
-        fill_color="red"
+        fill_color=marker_color,
+        fill_opacity=0.35,
+        tooltip=f"Latest known risk: {map_risk}",
     ).add_to(m)
     
     # Render the map in Streamlit
@@ -108,6 +126,7 @@ with col_img2:
 # --- Action Button ---
 
 if st.button("Run AI Change Detection Analysis"):
+    st.session_state.pop("imagery_metadata", None)
     with st.spinner("Analyzing multi-temporal satellite data..."):
         payload = {
             "latitude": target_lat,
@@ -119,6 +138,7 @@ if st.button("Run AI Change Detection Analysis"):
             response = requests.post(BACKEND_URL, json=payload, timeout=60)
             if response.status_code == 200:
                 result = response.json()
+                st.session_state["imagery_metadata"] = result.get("imagery_metadata", {})
                 st.success("Analysis Complete! Risk scoring updated.")
                 st.subheader("Analysis Results")
                 risk = result.get("risk_assessment", {})
@@ -169,3 +189,23 @@ if st.button("Run AI Change Detection Analysis"):
             st.error("Could not connect to the backend. Make sure the FastAPI server is running on http://localhost:8000")
         except Exception as e:
             st.error(f"An error occurred: {e}")
+
+imagery_metadata = st.session_state.get("imagery_metadata", {})
+if imagery_metadata:
+    st.subheader("Satellite imagery windows used")
+    for period, details in imagery_metadata.items():
+        st.caption(
+            f"{period.upper()}: {details['start']} through {details['end_exclusive']} "
+            f"(up to {details['window_days']} days; cloud-cover limit "
+            f"{details['cloud_cover_limit_percent']}%; "
+            f"{details['image_count']} scenes)"
+        )
+    if any(
+        details["window_days"] > 30 or details["cloud_cover_limit_percent"] > 20
+        for details in imagery_metadata.values()
+    ):
+        st.warning(
+            "The requested dates did not have enough clear scenes, so a wider "
+            "time window or higher scene cloud limit was used. Review these "
+            "periods when interpreting the comparison."
+        )

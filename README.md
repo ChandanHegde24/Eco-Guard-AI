@@ -58,6 +58,10 @@ Authenticate Earth Engine on the machine running the backend:
 earthengine authenticate
 ```
 
+For unattended or containerized deployments, set `GOOGLE_APPLICATION_CREDENTIALS`
+to the absolute path of a Google Cloud service-account JSON key. The service account
+must have Earth Engine access and the project must be explicitly enabled.
+
 Set `EE_PROJECT_ID` in `.env` to your Earth Engine-enabled Google Cloud project ID. The repository's default is `eco-guard-ai-489900`; replace it if you do not have access to that project.
 
 Start the backend from the repository root:
@@ -150,7 +154,7 @@ requirements.txt        Python dependencies
 - The dashboard's map marker is illustrative and does not show a computed spatial risk heatmap.
 - The CNN module is a placeholder, not a trained or integrated detection model.
 - No `LICENSE` file is currently included in the repository.
-- No GitHub Actions CI workflow is currently included.
+- The CNN module remains a placeholder and is not a trained environmental model.
 
 ## Contributing
 

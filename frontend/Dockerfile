@@ -2,9 +2,9 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install dependencies (only streamlit and folium requests are strictly needed for the frontend, but we can reuse requirements)
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install only the dependencies required by the dashboard
+COPY frontend/requirements.txt .
+RUN pip install --timeout 120 --retries 10 --no-cache-dir -r requirements.txt
 
 COPY frontend/ ./
 

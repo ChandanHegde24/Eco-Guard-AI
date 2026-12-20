@@ -28,6 +28,7 @@ def test_composite_risk_reports_breakdown_and_confidence() -> None:
     assert result["index_breakdown"]["weights"] == {"ndvi": 0.7, "ndwi": 0.3}
     assert 0.0 <= result["confidence"] <= 1.0
     assert "VEGETATION_STRESS_ELEVATED" in result["reason_codes"]
+    assert result["confidence"] >= 0.45
 
 
 def test_composite_risk_turns_red_for_large_changes() -> None:
@@ -37,3 +38,10 @@ def test_composite_risk_turns_red_for_large_changes() -> None:
     assert result["trigger_alert"] is True
     assert "VEGETATION_STRESS_CRITICAL" in result["reason_codes"]
     assert "WATER_CHANGE_CRITICAL" in result["reason_codes"]
+
+
+def test_confidence_is_higher_when_signals_agree() -> None:
+    agreeing = assess_composite_climate_risk(12.0, 8.0)
+    disagreeing = assess_composite_climate_risk(12.0, -8.0)
+
+    assert agreeing["confidence"] > disagreeing["confidence"]
